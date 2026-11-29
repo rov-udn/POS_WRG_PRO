@@ -2,11 +2,22 @@ import {
   bacaArrayStorageKasir,
   buatKunciStorageKasir
 } from '../../kasir/utils/kasirStorage';
+import { antrikanDokumenOperasional } from '../../../lib/services/firestoreOutboxService';
 
-export const KUNCI_STORAGE_SHIFT = 'pos_warung_shift_data';
+const AWALAN_KUNCI_STORAGE_SHIFT = 'pos_warung_shift_data';
 
-function bacaDataShift() {
-  const data = localStorage.getItem(KUNCI_STORAGE_SHIFT);
+export function buatKunciStorageShift(storeId) {
+  const idToko = typeof storeId === 'string' ? storeId.trim() : '';
+  return idToko
+    ? `${AWALAN_KUNCI_STORAGE_SHIFT}:${encodeURIComponent(idToko)}`
+    : null;
+}
+
+function bacaDataShift(storeId) {
+  const kunciStorageShift = buatKunciStorageShift(storeId);
+  if (!kunciStorageShift) throw new Error('ID toko aktif tidak tersedia.');
+
+  const data = localStorage.getItem(kunciStorageShift);
   if (!data) return { shiftAktif: {}, shiftTertutup: [] };
 
   const hasil = JSON.parse(data);
@@ -21,10 +32,12 @@ function bacaDataShift() {
   return hasil;
 }
 
-export function mulaiShiftJikaBelumAda(idKasir, namaKasir) {
-  if (!idKasir) throw new Error('Identitas kasir tidak tersedia.');
+export function mulaiShiftJikaBelumAda(idKasir, namaKasir, storeId) {
+  if (!idKasir || !buatKunciStorageShift(storeId)) {
+    throw new Error('Identitas kasir atau toko tidak tersedia.');
+  }
 
-  const dataShift = bacaDataShift();
+  const dataShift = bacaDataShift(storeId);
   if (dataShift.shiftAktif[idKasir]) return dataShift.shiftAktif[idKasir];
 
   const shiftBaru = {
@@ -35,16 +48,21 @@ export function mulaiShiftJikaBelumAda(idKasir, namaKasir) {
     cashStart: 0
   };
   dataShift.shiftAktif[idKasir] = shiftBaru;
-  localStorage.setItem(KUNCI_STORAGE_SHIFT, JSON.stringify(dataShift));
+  localStorage.setItem(buatKunciStorageShift(storeId), JSON.stringify(dataShift));
   return shiftBaru;
 }
 
-export function tutupShift({ idKasir, cashActual, storeId }) {
-  if (!idKasir || !Number.isSafeInteger(cashActual) || cashActual < 0) {
+export async function tutupShift({ idKasir, cashActual, storeId }) {
+  if (
+    !idKasir ||
+    (typeof storeId !== 'string' || !storeId.trim()) ||
+    !Number.isSafeInteger(cashActual) ||
+    cashActual < 0
+  ) {
     throw new Error('Data penutupan shift tidak valid.');
   }
 
-  const dataShift = bacaDataShift();
+  const dataShift = bacaDataShift(storeId);
   const shiftAktif = dataShift.shiftAktif[idKasir];
   if (!shiftAktif) throw new Error('Shift aktif tidak ditemukan.');
 
@@ -85,10 +103,18 @@ export function tutupShift({ idKasir, cashActual, storeId }) {
 
   dataShift.shiftTertutup = [rekapShift, ...dataShift.shiftTertutup];
   delete dataShift.shiftAktif[idKasir];
-  localStorage.setItem(KUNCI_STORAGE_SHIFT, JSON.stringify(dataShift));
+  localStorage.setItem(buatKunciStorageShift(storeId), JSON.stringify(dataShift));
+  const hasilSinkronisasi = await antrikanDokumenOperasional(storeId, [{
+    jenis: 'shift',
+    idDokumen: rekapShift.idShift,
+    data: rekapShift
+  }], ['shift']);
+  if (hasilSinkronisasi.status === 'failed') {
+    console.error('Rekap shift tersimpan lokal dan menunggu sinkronisasi Firestore.', hasilSinkronisasi);
+  }
   return rekapShift;
 }
 
-export function ambilShiftTertutup() {
-  return bacaDataShift().shiftTertutup;
+export function ambilShiftTertutup(storeId) {
+  return bacaDataShift(storeId).shiftTertutup;
 }

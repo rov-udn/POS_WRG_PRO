@@ -9,6 +9,7 @@ import EndShiftModal from '../../features/kasir/components/EndShiftModal';
 import { mulaiShiftJikaBelumAda, tutupShift } from '../../features/laporan/utils/shiftStorage';
 import { sinkronkanProdukPending } from '../../lib/services/produkSyncService';
 import { sinkronkanPenjualanPending } from '../../lib/services/transaksiSyncService';
+import { sinkronkanNonProdukPending } from '../../lib/services/firestoreOutboxService';
 import {
   bacaArrayStorageKasir,
   buatKunciStorageKasir,
@@ -147,19 +148,21 @@ export default function AppLayout({
   useEffect(() => {
     if (!profil?.store_id) return undefined;
 
-    const cobaSinkronkanProduk = () => {
+    const cobaSinkronkanAntreanFirebase = () => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-      sinkronkanProdukPending(profil.store_id).catch((error) => {
-        console.error('Gagal melanjutkan sinkronisasi produk tertunda.', error);
-      });
+      sinkronkanProdukPending(profil.store_id)
+        .then(() => sinkronkanNonProdukPending(profil.store_id))
+        .catch((error) => {
+          console.error('Gagal melanjutkan antrean operasional Firestore.', error);
+        });
       sinkronkanPenjualanPending(profil.store_id).catch((error) => {
         console.error('Gagal melanjutkan sinkronisasi transaksi penjualan tertunda.', error);
       });
     };
 
-    window.addEventListener('online', cobaSinkronkanProduk);
-    cobaSinkronkanProduk();
-    return () => window.removeEventListener('online', cobaSinkronkanProduk);
+    window.addEventListener('online', cobaSinkronkanAntreanFirebase);
+    cobaSinkronkanAntreanFirebase();
+    return () => window.removeEventListener('online', cobaSinkronkanAntreanFirebase);
   }, [profil?.store_id]);
 
   useEffect(() => {
@@ -207,18 +210,18 @@ export default function AppLayout({
   useEffect(() => {
     if (!isKasir || !pengguna?.uid) return;
     try {
-      mulaiShiftJikaBelumAda(pengguna.uid, namaPengguna);
+      mulaiShiftJikaBelumAda(pengguna.uid, namaPengguna, profil.store_id);
     } catch (error) {
       console.error('Gagal menyiapkan shift kasir:', error);
     }
-  }, [isKasir, pengguna?.uid, namaPengguna]);
+  }, [isKasir, pengguna?.uid, namaPengguna, profil?.store_id]);
 
   const simpanDanTutupShift = (cashActual) => {
-    tutupShift({ idKasir: pengguna.uid, cashActual, storeId: profil.store_id });
+    return tutupShift({ idKasir: pengguna.uid, cashActual, storeId: profil.store_id });
   };
   const bukaModalTutupShift = () => {
     try {
-      mulaiShiftJikaBelumAda(pengguna.uid, namaPengguna);
+      mulaiShiftJikaBelumAda(pengguna.uid, namaPengguna, profil.store_id);
       setPesanErrorShift('');
       setModalTutupShift(true);
     } catch (error) {

@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { ATURAN_MODE, KUNCI_STORAGE_MODE } from '../../../constants/configMode';
-import { db } from '../../../constants/firebaseConfig';
 import { calculateSubtotal, roundPreciseQuantity, roundQuantity } from '../../../utils/formatQuantity';
 import {
   bacaArrayStorageKasir,
@@ -19,6 +17,7 @@ import {
 } from '../../produk/utils/produkUtils';
 import { buatKunciStorageProduk } from '../../produk/utils/produkStorage';
 import { antrikanPerubahanProdukDanSinkronkan } from '../../../lib/services/produkSyncService';
+import { antrikanDokumenOperasional } from '../../../lib/services/firestoreOutboxService';
 import {
   dapatkanUnpackTersedia,
   EVENT_UNPACK_DIPERBARUI,
@@ -864,7 +863,6 @@ export function useKasir({ storeId, idKasir, namaKasir } = {}) {
     const dataReturFirestore = {
       store_id: storeIdAktif,
       timestamp: tglSekarang.toISOString(),
-      createdAt: serverTimestamp(),
       kasir: namaKasirAktif,
       barangKembali: itemsKembali.map((item) => ({
         idProduk: item.idProduk,
@@ -938,15 +936,27 @@ export function useKasir({ storeId, idKasir, namaKasir } = {}) {
     }
 
     try {
-      await setDoc(doc(db, 'retur_logs', idRetur), dataReturFirestore);
+      const hasilSinkronisasiRetur = await antrikanDokumenOperasional(
+        storeIdAktif,
+        [{
+          jenis: 'retur',
+          idDokumen: idRetur,
+          data: dataReturFirestore,
+          bidangServerTimestamp: ['createdAt']
+        }],
+        ['retur']
+      );
+      if (hasilSinkronisasiRetur.status === 'failed') {
+        console.error('Retur tersimpan lokal dan menunggu sinkronisasi Firestore.', hasilSinkronisasiRetur);
+      }
     } catch (error) {
       try {
         batalkanPerubahanLokal();
       } catch (rollbackError) {
         console.error('Gagal membatalkan perubahan data retur/tukar:', rollbackError);
       }
-      console.error('Gagal menyimpan riwayat retur ke Firestore:', error);
-      alert('❌ Riwayat retur gagal disimpan ke Firestore. Periksa koneksi lalu coba kembali.');
+      console.error('Gagal mengantrekan riwayat retur untuk Firestore:', error);
+      alert('❌ Retur/tukar tidak dapat diamankan di antrean lokal. Periksa penyimpanan lalu coba kembali.');
       return false;
     }
 

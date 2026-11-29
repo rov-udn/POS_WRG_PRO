@@ -3,8 +3,8 @@ import { EVENT_PRODUK_DIPERBARUI } from '../features/produk/utils/produkUtils';
 import { EVENT_MENU_NOTIFICATIONS_DIPERBARUI } from '../utils/menuNotifications';
 import { buatKunciStorageProduk } from '../features/produk/utils/produkStorage';
 const KUNCI_STORAGE_DRAF_BELANJA = 'pos_warung_draf_belanja';
-const KUNCI_STORAGE_KERANJANG_RESTOCK = 'pos_warung_keranjang_restock';
-const KUNCI_STORAGE_ANTREAN_RESTOCK = 'pos_warung_antrean_restock';
+const AWALAN_KUNCI_STORAGE_KERANJANG_RESTOCK = 'pos_warung_keranjang_restock';
+const AWALAN_KUNCI_STORAGE_ANTREAN_RESTOCK = 'pos_warung_antrean_restock';
 const KUNCI_STORAGE_SETTINGS = 'pos_wrg_settings';
 
 function bacaDataStorage(kunci, defaultValue) {
@@ -52,10 +52,19 @@ function hitungItemRestock(keranjang, antrean) {
   return jumlahKeranjang + jumlahAntrean;
 }
 
-function bacaIndikatorMenu(jumlahProdukPerluPerhatian, kunciStorageProduk) {
-  const drafBelanja = bacaDataStorage(KUNCI_STORAGE_DRAF_BELANJA, []);
-  const keranjangRestock = bacaDataStorage(KUNCI_STORAGE_KERANJANG_RESTOCK, []);
-  const antreanRestock = bacaDataStorage(KUNCI_STORAGE_ANTREAN_RESTOCK, []);
+function bacaIndikatorMenu(
+  jumlahProdukPerluPerhatian,
+  kunciStorageProduk,
+  kunciStorageKeranjangRestock,
+  kunciStorageAntreanRestock,
+  storeId
+) {
+  const daftarDrafBelanja = bacaDataStorage(KUNCI_STORAGE_DRAF_BELANJA, []);
+  const drafBelanja = Array.isArray(daftarDrafBelanja)
+    ? daftarDrafBelanja.filter((draf) => draf?.store_id === storeId)
+    : [];
+  const keranjangRestock = bacaDataStorage(kunciStorageKeranjangRestock, []);
+  const antreanRestock = bacaDataStorage(kunciStorageAntreanRestock, []);
   const settings = bacaDataStorage(KUNCI_STORAGE_SETTINGS, {});
   const jumlahProduk = Number.isFinite(jumlahProdukPerluPerhatian)
     ? jumlahProdukPerluPerhatian
@@ -78,7 +87,22 @@ function bacaIndikatorMenu(jumlahProdukPerluPerhatian, kunciStorageProduk) {
 
 export default function useMenuNotifications(storeId) {
   const kunciStorageProduk = buatKunciStorageProduk(storeId);
-  const [indikator, setIndikator] = useState(() => bacaIndikatorMenu(undefined, kunciStorageProduk));
+  const akhiranStoreId = storeId ? `:${encodeURIComponent(String(storeId))}` : '';
+  const kunciStorageKeranjangRestock = storeId
+    ? `${AWALAN_KUNCI_STORAGE_KERANJANG_RESTOCK}${akhiranStoreId}`
+    : null;
+  const kunciStorageAntreanRestock = storeId
+    ? `${AWALAN_KUNCI_STORAGE_ANTREAN_RESTOCK}${akhiranStoreId}`
+    : null;
+  const [indikator, setIndikator] = useState(() =>
+    bacaIndikatorMenu(
+      undefined,
+      kunciStorageProduk,
+      kunciStorageKeranjangRestock,
+      kunciStorageAntreanRestock,
+      storeId
+    )
+  );
 
   const perbaruiIndikator = useCallback((event) => {
     setIndikator((sebelumnya) => {
@@ -89,16 +113,27 @@ export default function useMenuNotifications(storeId) {
             bacaDataStorage(kunciStorageProduk, [])
           )
         : sebelumnya.produk;
-      return bacaIndikatorMenu(jumlahProdukPerluPerhatian, kunciStorageProduk);
+      return bacaIndikatorMenu(
+        jumlahProdukPerluPerhatian,
+        kunciStorageProduk,
+        kunciStorageKeranjangRestock,
+        kunciStorageAntreanRestock,
+        storeId
+      );
     });
-  }, [kunciStorageProduk]);
+  }, [
+    kunciStorageProduk,
+    kunciStorageKeranjangRestock,
+    kunciStorageAntreanRestock,
+    storeId
+  ]);
 
   useEffect(() => {
     const kunciDipantau = new Set([
       ...(kunciStorageProduk ? [kunciStorageProduk] : []),
       KUNCI_STORAGE_DRAF_BELANJA,
-      KUNCI_STORAGE_KERANJANG_RESTOCK,
-      KUNCI_STORAGE_ANTREAN_RESTOCK,
+      ...(kunciStorageKeranjangRestock ? [kunciStorageKeranjangRestock] : []),
+      ...(kunciStorageAntreanRestock ? [kunciStorageAntreanRestock] : []),
       KUNCI_STORAGE_SETTINGS
     ]);
     const tanganiStorage = (event) => {
@@ -113,7 +148,12 @@ export default function useMenuNotifications(storeId) {
       window.removeEventListener(EVENT_PRODUK_DIPERBARUI, perbaruiIndikator);
       window.removeEventListener(EVENT_MENU_NOTIFICATIONS_DIPERBARUI, perbaruiIndikator);
     };
-  }, [perbaruiIndikator, kunciStorageProduk]);
+  }, [
+    perbaruiIndikator,
+    kunciStorageProduk,
+    kunciStorageKeranjangRestock,
+    kunciStorageAntreanRestock
+  ]);
 
   return indikator;
 }

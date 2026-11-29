@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import RingkasanStatistik from './components/RingkasanStatistik';
 import RekapPembayaran from './components/RekapPembayaran';
 import ProdukTerlaris from './components/ProdukTerlaris';
-import { ambilShiftTertutup, KUNCI_STORAGE_SHIFT } from './utils/shiftStorage';
+import { ambilShiftTertutup, buatKunciStorageShift } from './utils/shiftStorage';
 import {
   bacaArrayStorageKasir,
   buatKunciStorageKasir
 } from '../kasir/utils/kasirStorage';
 
 export default function LaporanPage({ role, storeId, idKasir }) {
+  const kunciStorageShift = buatKunciStorageShift(storeId);
   const kunciStorageTransaksi = buatKunciStorageKasir('transactions', { storeId, idKasir });
   const [daftarTransaksi] = useState(() => {
     try {
@@ -21,7 +22,7 @@ export default function LaporanPage({ role, storeId, idKasir }) {
   const [dataShiftLaporan, setDataShiftLaporan] = useState(() => {
     if (role !== 'admin') return { daftarShift: [], pesanError: '' };
     try {
-      return { daftarShift: ambilShiftTertutup(), pesanError: '' };
+      return { daftarShift: ambilShiftTertutup(storeId), pesanError: '' };
     } catch (error) {
       console.error('Gagal memuat rekap shift untuk laporan admin:', error);
       return {
@@ -36,9 +37,9 @@ export default function LaporanPage({ role, storeId, idKasir }) {
   useEffect(() => {
     if (role !== 'admin') return undefined;
     const muatShiftTertutup = (event) => {
-      if (event?.key && event.key !== KUNCI_STORAGE_SHIFT) return;
+      if (event?.key && event.key !== kunciStorageShift) return;
       try {
-        setDataShiftLaporan({ daftarShift: ambilShiftTertutup(), pesanError: '' });
+        setDataShiftLaporan({ daftarShift: ambilShiftTertutup(storeId), pesanError: '' });
       } catch (error) {
         console.error('Gagal memuat rekap shift untuk laporan admin:', error);
         setDataShiftLaporan({
@@ -49,7 +50,7 @@ export default function LaporanPage({ role, storeId, idKasir }) {
     };
     window.addEventListener('storage', muatShiftTertutup);
     return () => window.removeEventListener('storage', muatShiftTertutup);
-  }, [role]);
+  }, [role, storeId, kunciStorageShift]);
 
   // Filter transaksi berdasarkan periode pilihan
   const transaksiTersaring = daftarTransaksi.filter((trx) => {
