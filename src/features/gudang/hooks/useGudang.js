@@ -13,12 +13,12 @@ import { buatKunciStorageProduk } from '../../produk/utils/produkStorage';
 import { antrikanPerubahanProdukDanSinkronkan } from '../../../lib/services/produkSyncService';
 
 const KUNCI_STORAGE_RESTOCK = 'pos_warung_restock_logs';
-const KUNCI_STORAGE_ANTREAN = 'pos_warung_antrean_restock';
-const KUNCI_STORAGE_KERANJANG_RESTOCK = 'pos_warung_keranjang_restock';
+const AWALAN_KUNCI_STORAGE_ANTREAN = 'pos_warung_antrean_restock';
+const AWALAN_KUNCI_STORAGE_KERANJANG_RESTOCK = 'pos_warung_keranjang_restock';
 
-function ambilKeranjangRestockTersimpan() {
+function ambilKeranjangRestockTersimpan(kunciStorage) {
   try {
-    const data = localStorage.getItem(KUNCI_STORAGE_KERANJANG_RESTOCK);
+    const data = kunciStorage ? localStorage.getItem(kunciStorage) : null;
     const keranjang = data ? JSON.parse(data) : [];
     return Array.isArray(keranjang) ? keranjang : [];
   } catch (error) {
@@ -29,9 +29,17 @@ function ambilKeranjangRestockTersimpan() {
 
 export function useGudang({ storeId, onAntreanRestockDiterima } = {}) {
   const KUNCI_STORAGE_PRODUK = buatKunciStorageProduk(storeId);
+  const KUNCI_STORAGE_ANTREAN = storeId
+    ? `${AWALAN_KUNCI_STORAGE_ANTREAN}:${encodeURIComponent(String(storeId))}`
+    : null;
+  const KUNCI_STORAGE_KERANJANG_RESTOCK = storeId
+    ? `${AWALAN_KUNCI_STORAGE_KERANJANG_RESTOCK}:${encodeURIComponent(String(storeId))}`
+    : null;
   const { fitur } = useAppMode();
   const [tabAktif, setTabAktif] = useState('stok'); // 'stok', 'riwayat'
-  const [keranjangRestock, setKeranjangRestock] = useState(ambilKeranjangRestockTersimpan);
+  const [keranjangRestock, setKeranjangRestock] = useState(
+    () => ambilKeranjangRestockTersimpan(KUNCI_STORAGE_KERANJANG_RESTOCK)
+  );
   const antreanGagalTerakhir = useRef('');
   
   // Data produk dari localStorage
@@ -70,7 +78,7 @@ export function useGudang({ storeId, onAntreanRestockDiterima } = {}) {
       window.removeEventListener('storage', tanganiStorage);
       window.removeEventListener(EVENT_PRODUK_DIPERBARUI, muatProdukTerbaru);
     };
-  }, [KUNCI_STORAGE_PRODUK]);
+  }, [KUNCI_STORAGE_PRODUK, KUNCI_STORAGE_ANTREAN]);
 
   // Data log restock & penyesuaian (disatukan dalam satu sumber riwayat)
   const [riwayatRestock, setRiwayatRestock] = useState(() => {
@@ -92,12 +100,13 @@ export function useGudang({ storeId, onAntreanRestockDiterima } = {}) {
 
   useEffect(() => {
     try {
+      if (!KUNCI_STORAGE_KERANJANG_RESTOCK) return;
       localStorage.setItem(KUNCI_STORAGE_KERANJANG_RESTOCK, JSON.stringify(keranjangRestock));
       beriTahuMenuNotificationsDiperbarui();
     } catch (error) {
       console.error('Gagal menyimpan keranjang restock:', error);
     }
-  }, [keranjangRestock]);
+  }, [KUNCI_STORAGE_KERANJANG_RESTOCK, keranjangRestock]);
 
   // Tambahkan item ke keranjang restock
   const tambahKeKeranjangRestock = (produk) => {
@@ -130,7 +139,9 @@ export function useGudang({ storeId, onAntreanRestockDiterima } = {}) {
 
   // "SATPAM" PENERIMA DATA DARI MENU BELANJA AGEN (DENGAN SAFEGUARD ANTREAN GAGAL)
   useEffect(() => {
-    const rawAntrean = localStorage.getItem(KUNCI_STORAGE_ANTREAN);
+    const rawAntrean = KUNCI_STORAGE_ANTREAN
+      ? localStorage.getItem(KUNCI_STORAGE_ANTREAN)
+      : null;
 
     if (rawAntrean) {
       try {
@@ -147,6 +158,10 @@ export function useGudang({ storeId, onAntreanRestockDiterima } = {}) {
           );
 
           daftarKiriman.forEach((kiriman) => {
+            if (kiriman?.store_id !== storeId) {
+              sisaAntreanGagal.push(kiriman);
+              return;
+            }
             const itemGagalPerKiriman = [];
 
             kiriman.items.forEach((itemAgen) => {
@@ -228,7 +243,7 @@ export function useGudang({ storeId, onAntreanRestockDiterima } = {}) {
             }
           });
 
-          if (sisaAntreanGagal.length > 0) {
+          if (sisaAntreanGagal.length > 0 && KUNCI_STORAGE_ANTREAN) {
             localStorage.setItem(KUNCI_STORAGE_ANTREAN, JSON.stringify(sisaAntreanGagal));
             const antreanGagal = JSON.stringify(sisaAntreanGagal);
             if (antreanGagal !== antreanGagalTerakhir.current) {
@@ -237,7 +252,7 @@ export function useGudang({ storeId, onAntreanRestockDiterima } = {}) {
                 '❌ Sebagian antrean restock belum dapat diproses karena data snapshot produk atau satuannya tidak aman. Antrean dipertahankan agar tidak hilang; periksa master produk lalu kirim ulang.'
               );
             }
-          } else {
+          } else if (KUNCI_STORAGE_ANTREAN) {
             localStorage.removeItem(KUNCI_STORAGE_ANTREAN);
             beriTahuMenuNotificationsDiperbarui();
             antreanGagalTerakhir.current = '';
@@ -249,7 +264,14 @@ export function useGudang({ storeId, onAntreanRestockDiterima } = {}) {
         console.error("Gagal menyerap data antrean restock:", e);
       }
     }
-  }, [daftarProduk, fitur.ubahStok, keranjangRestock, onAntreanRestockDiterima]);
+  }, [
+    daftarProduk,
+    fitur.ubahStok,
+    keranjangRestock,
+    onAntreanRestockDiterima,
+    KUNCI_STORAGE_ANTREAN,
+    storeId
+  ]);
 
   // Update item di dalam keranjang restock
   const ubahItemKeranjang = (idProduk, field, val) => {

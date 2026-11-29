@@ -10,12 +10,33 @@ import {
 } from '../../produk/utils/produkUtils';
 import { beriTahuMenuNotificationsDiperbarui } from '../../../utils/menuNotifications';
 import { buatKunciStorageProduk } from '../../produk/utils/produkStorage';
+import { antrikanDokumenOperasional } from '../../../lib/services/firestoreOutboxService';
 
 const KUNCI_STORAGE_DRAF_BELANJA = 'pos_warung_draf_belanja';
 const KUNCI_STORAGE_RIWAYAT_BELANJA = 'pos_warung_riwayat_belanja_agen'; // Key baru untuk arsip riwayat kulakan
 
+function bacaDataBelanjaToko(kunci, storeId) {
+  const data = localStorage.getItem(kunci);
+  const daftar = data ? JSON.parse(data) : [];
+  if (!Array.isArray(daftar)) throw new TypeError('Data belanja tersimpan tidak valid.');
+  return daftar.filter((item) => item?.store_id === storeId);
+}
+
+function simpanDataBelanjaToko(kunci, daftarToko, storeId) {
+  const data = localStorage.getItem(kunci);
+  const daftarTersimpan = data ? JSON.parse(data) : [];
+  if (!Array.isArray(daftarTersimpan)) {
+    throw new TypeError('Data belanja tersimpan tidak valid.');
+  }
+  const dataTokoLain = daftarTersimpan.filter((item) => item?.store_id !== storeId);
+  localStorage.setItem(kunci, JSON.stringify([...daftarToko, ...dataTokoLain]));
+}
+
 export function useBelanjaAgen(storeId) {
   const KUNCI_STORAGE_PRODUK = buatKunciStorageProduk(storeId);
+  const KUNCI_STORAGE_ANTREAN_RESTOCK = storeId
+    ? `pos_warung_antrean_restock:${encodeURIComponent(String(storeId))}`
+    : null;
   const KUNCI_STORAGE_KERANJANG_BELANJA = storeId
     ? `pos_warung_keranjang_belanja:${encodeURIComponent(String(storeId))}`
     : null;
@@ -45,8 +66,7 @@ export function useBelanjaAgen(storeId) {
   
   const [daftarDraf, setDaftarDraf] = useState(() => {
     try {
-      const data = localStorage.getItem(KUNCI_STORAGE_DRAF_BELANJA);
-      return data ? JSON.parse(data) : [];
+      return bacaDataBelanjaToko(KUNCI_STORAGE_DRAF_BELANJA, storeId);
     } catch (e) {
       return [];
     }
@@ -55,8 +75,7 @@ export function useBelanjaAgen(storeId) {
   // State untuk menyimpan daftar riwayat belanja agen yang sudah selesai
   const [daftarRiwayatKulakan, setDaftarRiwayatKulakan] = useState(() => {
     try {
-      const data = localStorage.getItem(KUNCI_STORAGE_RIWAYAT_BELANJA);
-      return data ? JSON.parse(data) : [];
+      return bacaDataBelanjaToko(KUNCI_STORAGE_RIWAYAT_BELANJA, storeId);
     } catch (e) {
       return [];
     }
@@ -98,20 +117,24 @@ export function useBelanjaAgen(storeId) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(KUNCI_STORAGE_DRAF_BELANJA, JSON.stringify(daftarDraf));
+      simpanDataBelanjaToko(KUNCI_STORAGE_DRAF_BELANJA, daftarDraf, storeId);
       beriTahuMenuNotificationsDiperbarui();
     } catch (e) {
       console.error("Gagal menyimpan draf belanja:", e);
     }
-  }, [daftarDraf]);
+  }, [daftarDraf, storeId]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(KUNCI_STORAGE_RIWAYAT_BELANJA, JSON.stringify(daftarRiwayatKulakan));
+      simpanDataBelanjaToko(
+        KUNCI_STORAGE_RIWAYAT_BELANJA,
+        daftarRiwayatKulakan,
+        storeId
+      );
     } catch (e) {
       console.error("Gagal menyimpan riwayat kulakan:", e);
     }
-  }, [daftarRiwayatKulakan]);
+  }, [daftarRiwayatKulakan, storeId]);
 
   const tambahKeKeranjang = (produk, satuanPilihan) => {
     const itemAda = keranjangBelanja.find(
@@ -212,6 +235,7 @@ export function useBelanjaAgen(storeId) {
 
     const drafBaru = {
       idDraf: `DRAF-KULAKAN-${Date.now()}`,
+      store_id: storeId,
       tanggal: new Date().toISOString(),
       namaAgen: namaAgen || 'Agen Grosir / Toko',
       items: keranjangBelanja.map(i => ({ ...i, qtyReal: i.qty })),
@@ -288,8 +312,8 @@ export function useBelanjaAgen(storeId) {
   };
 
   // FUNGSI GANDA: ARSIP RIWAYAT & KIRIM KE ANTREAN RESTOCK GUDANG
-  const prosesSelesaiBelanja = (draf) => {
-    if (!KUNCI_STORAGE_PRODUK) {
+  const prosesSelesaiBelanja = async (draf) => {
+    if (!KUNCI_STORAGE_PRODUK || draf?.store_id !== storeId) {
       alert('ID toko aktif tidak tersedia. Belanja belum dapat diproses ke gudang.');
       return false;
     }
@@ -337,16 +361,32 @@ export function useBelanjaAgen(storeId) {
       // 1. Siapkan data arsip utuh apa adanya (lengkap dengan status kosong dan qty real)
       const arsipRiwayat = {
         ...draf,
+        store_id: storeId,
         statusSelesai: 'SELESAI_KULAKAN',
         tanggalSelesai: new Date().toISOString()
       };
 
       // Masukkan ke state & storage riwayat kulakan
-      setDaftarRiwayatKulakan((prev) => [arsipRiwayat, ...prev]);
+      const riwayatBaru = [arsipRiwayat, ...daftarRiwayatKulakan];
+      simpanDataBelanjaToko(
+        KUNCI_STORAGE_RIWAYAT_BELANJA,
+        riwayatBaru,
+        storeId
+      );
+      setDaftarRiwayatKulakan(riwayatBaru);
+      const hasilSinkronisasiKulakan = await antrikanDokumenOperasional(storeId, [{
+        jenis: 'kulakan',
+        idDokumen: draf.idDraf,
+        data: arsipRiwayat
+      }], ['kulakan']);
+      if (hasilSinkronisasiKulakan.status === 'failed') {
+        console.error('Riwayat kulakan tersimpan lokal dan menunggu sinkronisasi.', hasilSinkronisasiKulakan);
+      }
 
       if (fitur.kirimAntreanRestock || fitur.ubahHargaBeli) {
-        const KUNCI_STORAGE_ANTREAN = 'pos_warung_antrean_restock';
-        const rawAntrean = localStorage.getItem(KUNCI_STORAGE_ANTREAN) || '[]';
+        const rawAntrean = KUNCI_STORAGE_ANTREAN_RESTOCK
+          ? localStorage.getItem(KUNCI_STORAGE_ANTREAN_RESTOCK) || '[]'
+          : '[]';
         const antreanLama = JSON.parse(rawAntrean);
 
         const itemValidGudang = itemOperasional
@@ -375,11 +415,20 @@ export function useBelanjaAgen(storeId) {
         if (itemValidGudang.length > 0) {
           const kirimanGudang = {
             idDraf: draf.idDraf,
+            store_id: storeId,
             namaAgen: draf.namaAgen,
             tanggal: draf.tanggal,
             items: itemValidGudang
           };
-          localStorage.setItem(KUNCI_STORAGE_ANTREAN, JSON.stringify([...antreanLama, kirimanGudang]));
+          if (KUNCI_STORAGE_ANTREAN_RESTOCK) {
+            localStorage.setItem(
+              KUNCI_STORAGE_ANTREAN_RESTOCK,
+              JSON.stringify([
+                ...antreanLama.filter((item) => item?.idDraf !== draf.idDraf),
+                kirimanGudang
+              ])
+            );
+          }
           beriTahuMenuNotificationsDiperbarui();
         }
         beriTahuProdukDiperbarui();

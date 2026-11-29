@@ -174,9 +174,9 @@ export default function DrafBelanjaModal({
 
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         if (window.confirm('Arsip ke riwayat kulakan & kirim item valid ke Gudang sekarang?')) {
-                          const berhasil = onKirimKeGudang(draf);
+                          const berhasil = await onKirimKeGudang(draf);
                           if (berhasil !== false) onClose();
                         }
                       }}
