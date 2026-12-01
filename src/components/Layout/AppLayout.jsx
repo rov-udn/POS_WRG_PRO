@@ -232,7 +232,7 @@ export default function AppLayout({
 
   return (
     <AppModeProvider>
-      <div className="min-h-screen bg-gray-50 flex">
+      <div className="flex h-dvh overflow-hidden bg-gray-50">
         {/* Sidebar untuk Layar Besar (Desktop) */}
         <Sidebar
           namaToko={namaToko}
@@ -249,7 +249,7 @@ export default function AppLayout({
         />
 
         {/* Konten Utama */}
-        <div className="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col pb-16 md:pb-0">
           <Header
             judulHalaman={judulHalaman}
             namaToko={namaToko}
@@ -260,7 +260,7 @@ export default function AppLayout({
             isKasir={isKasir}
           />
 
-          <main className="flex-1 p-4 max-w-5xl w-full mx-auto">
+          <main className="min-h-0 w-full max-w-5xl flex-1 overflow-y-auto overscroll-contain p-4 mx-auto">
             {pesanErrorShift && isKasir && (
               <p role="alert" className="mb-4 text-sm text-red-700">{pesanErrorShift}</p>
             )}

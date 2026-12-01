@@ -59,7 +59,7 @@ export default function Header({
   }, []);
 
   return (
-    <header className="bg-white border-b sticky top-0 z-10 px-4 py-3 flex justify-between items-center gap-2 shadow-sm">
+    <header className="relative z-30 flex shrink-0 items-center justify-between gap-2 border-b bg-white px-4 py-3 shadow-sm">
       <div className="min-w-0 flex-1">
         {/* Nama Toko sekarang jadi judul utama yang tebal dan besar */}
         <h1 className="truncate text-lg font-bold text-gray-800" title={namaToko}>

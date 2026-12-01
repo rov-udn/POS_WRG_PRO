@@ -20,6 +20,8 @@ export default function ProdukPage({ storeId }) {
     daftarProduk, // Ini sudah berupa array hasil filter dari hook
     daftarProdukAsli,
     setDaftarProdukAsli,
+    sedangMemuatProduk,
+    pesanErrorMuatProduk,
     kataKunci,
     setKataKunci,
     produkDipilih,
@@ -122,6 +124,18 @@ export default function ProdukPage({ storeId }) {
       {pesanErrorReset && (
         <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           {pesanErrorReset}
+        </p>
+      )}
+
+      {sedangMemuatProduk && (
+        <p role="status" className="text-sm text-gray-600">
+          Memuat produk terbaru dari Firestore...
+        </p>
+      )}
+
+      {pesanErrorMuatProduk && (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          {pesanErrorMuatProduk}
         </p>
       )}
 

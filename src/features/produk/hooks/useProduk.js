@@ -1,10 +1,13 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { beriTahuProdukDiperbarui, buatIdProduk } from '../utils/produkUtils';
 import { buatKunciStorageProduk } from '../utils/produkStorage';
 import { antrikanPerubahanProdukDanSinkronkan } from '../../../lib/services/produkSyncService';
+import { muatProdukToko } from '../../../lib/services/produkLoadService';
 
 export function useProduk(storeId) {
   const kunciStorageProduk = buatKunciStorageProduk(storeId);
+  const perubahanLokalRef = useRef(null);
+  const pemuatanProdukPerTokoRef = useRef(new Map());
   const [daftarProdukAsli, setDaftarProdukAsli] = useState(() => {
     if (!kunciStorageProduk) return [];
     try {
@@ -16,6 +19,8 @@ export function useProduk(storeId) {
       return [];
     }
   });
+  const [sedangMemuatProduk, setSedangMemuatProduk] = useState(false);
+  const [pesanErrorMuatProduk, setPesanErrorMuatProduk] = useState('');
 
   // State untuk pencarian dipindahkan ke sini
   const [kataKunci, setKataKunci] = useState('');
@@ -23,7 +28,12 @@ export function useProduk(storeId) {
   const [produkEdit, setProdukEdit] = useState(null);
   const [tampilkanForm, setTampilkanForm] = useState(false);
 
-  // Simpan otomatis ke localStorage setiap kali data berubah
+  const perbaruiDaftarProdukLokal = (perubahan) => {
+    perubahanLokalRef.current = storeId;
+    setDaftarProdukAsli(perubahan);
+  };
+
+  // Simpan ke lokal untuk semua sumber, tetapi antrekan hanya perubahan lokal.
   useEffect(() => {
     try {
       if (!kunciStorageProduk) return;
@@ -35,6 +45,7 @@ export function useProduk(storeId) {
       }
       localStorage.setItem(kunciStorageProduk, JSON.stringify(daftarProdukAsli));
       beriTahuProdukDiperbarui();
+      if (perubahanLokalRef.current !== storeId) return;
       void antrikanPerubahanProdukDanSinkronkan(
         storeId,
         produkSebelumnya,
@@ -44,6 +55,68 @@ export function useProduk(storeId) {
       console.error("Gagal menyimpan data ke localStorage:", error);
     }
   }, [daftarProdukAsli, kunciStorageProduk, storeId]);
+
+  useEffect(() => {
+    let masihAktif = true;
+    let pemuatanDimulai = false;
+    const mulaiMemuatProduk = () => {
+      if (
+        !storeId ||
+        pemuatanDimulai ||
+        (typeof navigator !== 'undefined' && !navigator.onLine)
+      ) {
+        return;
+      }
+
+      pemuatanDimulai = true;
+      setSedangMemuatProduk(true);
+      setPesanErrorMuatProduk('');
+
+      let permintaanMuat = pemuatanProdukPerTokoRef.current.get(storeId);
+      if (!permintaanMuat) {
+        permintaanMuat = muatProdukToko(storeId);
+        pemuatanProdukPerTokoRef.current.set(storeId, permintaanMuat);
+        permintaanMuat.then(
+          () => {
+            if (pemuatanProdukPerTokoRef.current.get(storeId) === permintaanMuat) {
+              pemuatanProdukPerTokoRef.current.delete(storeId);
+            }
+          },
+          () => {
+            if (pemuatanProdukPerTokoRef.current.get(storeId) === permintaanMuat) {
+              pemuatanProdukPerTokoRef.current.delete(storeId);
+            }
+          }
+        );
+      }
+
+      permintaanMuat
+        .then((produkFirestore) => {
+          if (!masihAktif || perubahanLokalRef.current === storeId) return;
+          setDaftarProdukAsli(produkFirestore);
+        })
+        .catch((error) => {
+          console.error('Gagal memuat produk dari Firestore:', error);
+          if (!masihAktif) return;
+          setPesanErrorMuatProduk(
+            error?.code === 'permission-denied'
+              ? 'Akses membaca produk toko ditolak. Produk lokal tetap ditampilkan; periksa izin Firestore.'
+              : 'Produk gagal dimuat dari Firestore. Produk lokal tetap ditampilkan; periksa koneksi lalu coba lagi.'
+          );
+        })
+        .finally(() => {
+          if (masihAktif) setSedangMemuatProduk(false);
+        });
+    };
+
+    mulaiMemuatProduk();
+    window.addEventListener('online', mulaiMemuatProduk);
+
+    return () => {
+      masihAktif = false;
+      window.removeEventListener('online', mulaiMemuatProduk);
+    };
+  }, [storeId]);
 
   // Logika penyaringan (produk tersaring) dipindah ke dalam hook
   const produkTersaring = useMemo(() => {
@@ -70,7 +143,7 @@ export function useProduk(storeId) {
 
   const simpanProduk = (dataForm) => {
     if (dataForm.idProduk) {
-      setDaftarProdukAsli((prev) =>
+      perbaruiDaftarProdukLokal((prev) =>
         prev.map((item) => (item.idProduk === dataForm.idProduk ? dataForm : item))
       );
       if (produkDipilih?.idProduk === dataForm.idProduk) {
@@ -81,13 +154,13 @@ export function useProduk(storeId) {
         ...dataForm,
         idProduk: buatIdProduk()
       };
-      setDaftarProdukAsli((prev) => [produkBaru, ...prev]);
+      perbaruiDaftarProdukLokal((prev) => [produkBaru, ...prev]);
     }
     tutupForm();
   };
 
   const hapusProduk = (idProduk) => {
-    setDaftarProdukAsli((prev) => prev.filter((item) => item.idProduk !== idProduk));
+    perbaruiDaftarProdukLokal((prev) => prev.filter((item) => item.idProduk !== idProduk));
     if (produkDipilih?.idProduk === idProduk) {
       setProdukDipilih(null);
     }
@@ -108,7 +181,9 @@ export function useProduk(storeId) {
   return {
     daftarProduk: produkTersaring, // Mengembalikan data yang sudah difilter
     daftarProdukAsli,
-    setDaftarProdukAsli,
+    setDaftarProdukAsli: perbaruiDaftarProdukLokal,
+    sedangMemuatProduk,
+    pesanErrorMuatProduk,
     kataKunci,
     setKataKunci,
     produkDipilih,
