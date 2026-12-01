@@ -13,7 +13,7 @@ export default function Sidebar({
   isKasir
 }) {
   return (
-    <aside className="hidden md:flex flex-col w-64 bg-white border-r min-h-screen p-4 space-y-6">
+    <aside className="hidden h-dvh w-64 shrink-0 flex-col space-y-6 overflow-y-auto border-r bg-white p-4 md:flex">
       <div className="px-2">
         <h2 className="truncate text-xl font-bold text-blue-600" title={namaToko}>
           {namaToko}

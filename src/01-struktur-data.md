@@ -93,6 +93,7 @@ Ekstensi schema produk mendukung manajemen satuan ganda dan varian produk.
 - **`punyaVarian`** (Boolean): Penanda apakah produk memiliki varian khusus.
 - **`varian`** (Array of Strings): Daftar pilihan varian produk (misal: warna, ukuran, rasa).
 - **`snapshotProduk`** (Object): Rekaman data produk yang disematkan ke dalam transaksi/keranjang (berisi `namaProduk`, `satuanDasarId`, `listSatuan` termasuk harga, rasio, dan barcode).
+- **Pemuatan produk**: Halaman Produk membaca cache `localStorage` per `store_id` terlebih dahulu, lalu mengambil koleksi `stores/{store_id}/products` satu kali saat halaman dibuka jika online. Hasil baca memperbarui cache lokal; hanya perubahan lokal yang masuk ke outbox sinkronisasi.
 
 ## 3. Kulakan & Draf Belanja Agen (`useBelanjaAgen.js`)
 - **Draf Belanja**: Menyimpan data sementara kulakan (`idDraf`, `tanggal`, `namaAgen`, `items`, `totalEstimasiModal`).
