@@ -178,12 +178,16 @@ export function useKasir({ storeId, idKasir, namaKasir } = {}) {
     );
   };
 
-  const tambahKeKeranjang = (produk, satuanPilihan) => {
+  const tambahKeKeranjang = (produk, satuanPilihan, jumlahDitambahkan = 1, varianDipilih = '') => {
+    const kuantitas = roundQuantity(jumlahDitambahkan);
+    if (!Number.isFinite(Number(jumlahDitambahkan)) || kuantitas <= 0) return;
+    const varianAktif = typeof varianDipilih === 'string' ? varianDipilih : '';
     const itemAda = keranjang.find(
       (item) =>
         !item.isUnpackItem &&
         item.idProduk === produk.idProduk &&
-        item.idSatuan === satuanPilihan.idSatuan
+        item.idSatuan === satuanPilihan.idSatuan &&
+        (item.varianDipilih || '') === varianAktif
     );
     if (
       itemAda &&
@@ -200,16 +204,18 @@ export function useKasir({ storeId, idKasir, namaKasir } = {}) {
         (item) =>
           !item.isUnpackItem &&
           item.idProduk === produk.idProduk &&
-          item.idSatuan === satuanPilihan.idSatuan
+          item.idSatuan === satuanPilihan.idSatuan &&
+          (item.varianDipilih || '') === varianAktif
       );
 
       if (indexEksis > -1) {
         const keranjangBaru = [...prev];
         const itemLama = keranjangBaru[indexEksis];
-        const qtyBaru = roundQuantity(itemLama.qty + 1);
+        const qtyBaru = roundQuantity(itemLama.qty + kuantitas);
         
         keranjangBaru[indexEksis] = {
           ...itemLama,
+          varianDipilih: varianAktif,
           qty: qtyBaru,
           subtotal: calculateSubtotal(itemLama.hargaJualSatuan, qtyBaru)
         };
@@ -218,15 +224,16 @@ export function useKasir({ storeId, idKasir, namaKasir } = {}) {
         const itemBaru = {
           idProduk: produk.idProduk,
           namaProduk: produk.namaProduk,
+          varianDipilih: varianAktif,
           idSatuan: satuanPilihan.idSatuan,
           namaSatuan: satuanPilihan.namaSatuan,
           barcode: satuanPilihan.barcode || '',
           hargaJualSatuan: Number(satuanPilihan.hargaJual) || 0,
           hargaBeliSatuan: Number(satuanPilihan.hargaBeli) || 0,
-          qty: 1,
+          qty: kuantitas,
           rasio: Number(satuanPilihan.rasio) || 1,
           snapshotProduk: buatSnapshotProdukTransaksi(produk),
-          subtotal: calculateSubtotal(satuanPilihan.hargaJual, 1)
+          subtotal: calculateSubtotal(satuanPilihan.hargaJual, kuantitas)
         };
         return [...prev, itemBaru];
       }
@@ -342,11 +349,11 @@ export function useKasir({ storeId, idKasir, namaKasir } = {}) {
     }
   };
 
-  const ubahQtyItem = (idProduk, idSatuan, qtyBaru, idUnpack = null) => {
+  const ubahQtyItem = (idProduk, idSatuan, qtyBaru, idUnpack = null, varianDipilih = '') => {
     const q = roundQuantity(qtyBaru);
     if (!Number.isFinite(Number(qtyBaru))) return;
     if (q <= 0) {
-      hapusItemKeranjang(idProduk, idSatuan);
+      hapusItemKeranjang(idProduk, idSatuan, idUnpack, null, varianDipilih);
       return;
     }
 
@@ -354,6 +361,7 @@ export function useKasir({ storeId, idKasir, namaKasir } = {}) {
       prev.map((item) => {
         const itemCocok = item.idProduk === idProduk &&
           item.idSatuan === idSatuan &&
+          (item.varianDipilih || '') === varianDipilih &&
           (idUnpack ? item.idUnpack === idUnpack : !item.isUnpackItem);
         if (itemCocok) {
           return {
@@ -367,10 +375,17 @@ export function useKasir({ storeId, idKasir, namaKasir } = {}) {
     );
   };
 
-  const hapusItemKeranjang = (idProduk, idSatuan, idUnpack = null, idUnpackBaris = null) => {
+  const hapusItemKeranjang = (
+    idProduk,
+    idSatuan,
+    idUnpack = null,
+    idUnpackBaris = null,
+    varianDipilih = ''
+  ) => {
     const itemDihapus = keranjang.filter((item) =>
       item.idProduk === idProduk &&
       item.idSatuan === idSatuan &&
+      (item.varianDipilih || '') === varianDipilih &&
       (idUnpackBaris
         ? item.idUnpackBaris === idUnpackBaris
         : idUnpack
@@ -403,6 +418,7 @@ export function useKasir({ storeId, idKasir, namaKasir } = {}) {
       !(
         item.idProduk === idProduk &&
         item.idSatuan === idSatuan &&
+        (item.varianDipilih || '') === varianDipilih &&
         (idUnpackBaris
           ? item.idUnpackBaris === idUnpackBaris
           : idUnpack

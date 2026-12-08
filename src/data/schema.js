@@ -75,6 +75,7 @@ export const RESTOCK_LOG_SCHEMA = {
 export const CART_ITEM_SCHEMA = {
   idProduk: "PRD-1728123456789",
   namaProduk: "Kopi Susu Pouch 1L",
+  varianDipilih: "",
   
   // Satuan yang dipilih saat beli di Kasir
   idSatuan: "SAT-001",

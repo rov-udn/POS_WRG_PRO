@@ -121,12 +121,22 @@ export default function DrafBelanjaModal({
                       >
                         {/* Klik Nama untuk Toggle Kosong */}
                         <div
-                          onClick={() => onToggleKosong && onToggleKosong(draf.idDraf, item.idProduk, item.idSatuan)}
+                          onClick={() => onToggleKosong && onToggleKosong(
+                            draf.idDraf,
+                            item.idProduk,
+                            item.idSatuan,
+                            item.varianDipilih || ''
+                          )}
                           className="flex items-center gap-2 min-w-0 pr-2 cursor-pointer flex-1"
                           title="Klik untuk tandai kosong di agen"
                         >
                           <span className={`font-bold truncate ${item.isKosongDiAgen ? 'line-through text-gray-400' : ''}`}>
                             {item.namaProduk}
+                            {item.varianDipilih && (
+                              <span className="ml-1 text-[10px] font-semibold text-amber-700">
+                                · {item.varianDipilih}
+                              </span>
+                            )}
                           </span>
                         </div>
 
@@ -139,7 +149,13 @@ export default function DrafBelanjaModal({
                               <QuantityInput
                                 value={item.qtyReal !== undefined ? item.qtyReal : item.qty}
                                 min={0}
-                                onChange={(qty) => onUbahQtyReal && onUbahQtyReal(draf.idDraf, item.idProduk, item.idSatuan, qty)}
+                                onChange={(qty) => onUbahQtyReal && onUbahQtyReal(
+                                  draf.idDraf,
+                                  item.idProduk,
+                                  item.idSatuan,
+                                  qty,
+                                  item.varianDipilih || ''
+                                )}
                                 className="w-16 px-2 py-1 text-center border rounded-lg font-bold text-xs bg-gray-50 focus:bg-white focus:ring-1 focus:ring-amber-500"
                               />
                               <span className="text-[11px] font-semibold text-gray-500">{item.namaSatuan}</span>
@@ -225,7 +241,14 @@ export default function DrafBelanjaModal({
                           item.isKosongDiAgen ? 'bg-gray-200/50 text-gray-400 line-through' : 'bg-white text-gray-800'
                         }`}
                       >
-                        <span className="font-bold truncate">{item.namaProduk}</span>
+                        <span className="font-bold truncate">
+                          {item.namaProduk}
+                          {item.varianDipilih && (
+                            <span className="ml-1 text-[10px] font-semibold text-amber-700">
+                              · {item.varianDipilih}
+                            </span>
+                          )}
+                        </span>
                         <div className="flex items-center gap-3">
                           <span className="text-[10px] font-semibold bg-gray-100 px-1.5 py-0.5 rounded">
                             {item.isKosongDiAgen ? 'KOSONG' : `${formatQuantity(item.qtyReal ?? item.qty)} ${item.namaSatuan}`}

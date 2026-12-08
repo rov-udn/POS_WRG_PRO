@@ -138,7 +138,9 @@ export default function KasirPage({ profil, pengguna }) {
   });
 
   return (
-    <div className="p-4 md:p-6 max-w-7xl mx-auto min-h-screen pb-36 lg:pb-6">
+    <div className={`p-4 md:p-6 max-w-7xl mx-auto ${
+      tabMobile === 'KERANJANG' ? 'pb-36' : 'pb-4'
+    } lg:pb-6`}>
       
       {/* Title / Header Menu */}
       <div className="flex items-center justify-between mb-4">

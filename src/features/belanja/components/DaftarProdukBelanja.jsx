@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
-import { formatQuantity } from '../../../utils/formatQuantity';
+import BaseModal from '../../../components/ui/BaseModal';
+import { formatQuantity, roundQuantity } from '../../../utils/formatQuantity';
+import { normalisasiVarianProduk } from '../../produk/utils/produkUtils';
 
 export default function DaftarProdukBelanja({
   daftarProduk,
   kataKunci,
   kategoriAktif,
-  onPilihProduk,
-  keranjangBelanja = []
+  onPilihProduk
 }) {
-  const [satuanTerpilih, setSatuanTerpilih] = useState({});
+  const [produkDipilih, setProdukDipilih] = useState(null);
+  const [idSatuanDipilih, setIdSatuanDipilih] = useState('');
+  const [varianDipilih, setVarianDipilih] = useState('');
+  const [jumlah, setJumlah] = useState('1');
 
   const produkTersaring = daftarProduk.filter((produk) => {
     const q = kataKunci.trim().toLocaleLowerCase('id-ID');
@@ -22,6 +26,31 @@ export default function DaftarProdukBelanja({
     return cocokKategori && (cocokNama || cocokBarcode);
   });
 
+  const bukaPengaturanProduk = (produk) => {
+    const listSatuan = produk.listSatuan || [];
+    const satuanDefault = listSatuan[0] || {};
+    const daftarVarian = normalisasiVarianProduk(produk.varian);
+    setProdukDipilih(produk);
+    setIdSatuanDipilih(satuanDefault.idSatuan || '');
+    setVarianDipilih(daftarVarian[0] || '');
+    setJumlah('1');
+  };
+
+  const tambahProduk = () => {
+    const listSatuan = produkDipilih?.listSatuan || [];
+    const satuan = listSatuan.find((item) => item.idSatuan === idSatuanDipilih);
+    const kuantitas = Number(jumlah);
+    if (!satuan || !Number.isFinite(kuantitas) || roundQuantity(kuantitas) <= 0) return;
+
+    onPilihProduk(
+      produkDipilih,
+      satuan,
+      roundQuantity(kuantitas),
+      varianDipilih
+    );
+    setProdukDipilih(null);
+  };
+
   if (produkTersaring.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center p-8 text-center text-gray-400 bg-white rounded-2xl border-2 border-dashed border-gray-200">
@@ -31,102 +60,129 @@ export default function DaftarProdukBelanja({
     );
   }
 
+  const stokModal = Number(produkDipilih?.stokUtama) || 0;
+  const daftarVarianModal = normalisasiVarianProduk(produkDipilih?.varian);
+
   return (
-    <div className="flex flex-col space-y-2 max-h-[calc(100vh-220px)] overflow-y-auto pr-1">
-      {produkTersaring.map((produk) => {
-        const stok = Number(produk.stokUtama) || 0;
-        const apakahSedikit = stok <= 10;
+    <>
+      <div className="flex flex-col space-y-2">
+        {produkTersaring.map((produk) => {
+          const stok = Number(produk.stokUtama) || 0;
+          const satuanHarga = produk.listSatuan?.[0] || {};
+          const satuanStok = produk.listSatuan?.find((satuan) => satuan.isBase) || satuanHarga;
 
-        const listSatuan = produk.listSatuan || [];
-        const satuanDefault = listSatuan[0] || {};
-
-        const idSatuanAktif = satuanTerpilih[produk.idProduk] || satuanDefault.idSatuan;
-        const satuanAktif = listSatuan.find((s) => s.idSatuan === idSatuanAktif) || satuanDefault;
-        const qtyDiKeranjang = keranjangBelanja.reduce((total, item) => {
-          if (item.idProduk !== produk.idProduk) return total;
-          const qty = Number(item.qty);
-          return total + (Number.isFinite(qty) ? qty : 0);
-        }, 0);
-
-        const handlePilihSatuan = (idSatuan) => {
-          setSatuanTerpilih((prev) => ({ ...prev, [produk.idProduk]: idSatuan }));
-        };
-
-        return (
-          <div
-            key={produk.idProduk}
-            className="flex items-center justify-between p-3 rounded-2xl border border-gray-200 bg-white hover:border-emerald-500 hover:shadow-xs transition-all"
-          >
-            {/* Kiri: Nama Produk & Stok Saat Ini */}
-            <div className="flex-1 min-w-0 pr-3">
-              <div className="flex items-center gap-2 mb-1">
-                <h3 className="font-bold text-gray-800 text-sm md:text-base truncate">
-                  {produk.namaProduk}
-                </h3>
-                {apakahSedikit ? (
-                  <span className="shrink-0 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 bg-amber-100 rounded-md">
-                    Stok Sisa {formatQuantity(stok)}
+          return (
+            <button
+              key={produk.idProduk}
+              type="button"
+              onClick={() => bukaPengaturanProduk(produk)}
+              className="relative w-full rounded-2xl border border-gray-200 bg-white p-3 pr-12 text-left transition-all hover:border-emerald-500 hover:shadow-sm active:scale-[0.99]"
+              aria-label={`Pilih ${produk.namaProduk}`}
+            >
+              <span
+                aria-hidden="true"
+                className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-lg font-black text-emerald-700"
+              >
+                +
+              </span>
+              <span className="block break-words [overflow-wrap:anywhere] font-bold text-gray-800 text-sm md:text-base leading-snug">
+                {produk.namaProduk}
+              </span>
+              <span className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span className="font-black text-emerald-700 text-base md:text-lg">
+                  Rp{(Number(satuanHarga.hargaBeli) || 0).toLocaleString('id-ID')}
+                  <span className="ml-1 text-[11px] font-semibold text-gray-500">
+                    / {satuanHarga.namaSatuan || 'Pcs'}
                   </span>
-                ) : (
-                  <span className="shrink-0 px-2 py-0.5 text-[10px] font-bold text-gray-600 bg-gray-100 rounded-md">
-                    Stok {formatQuantity(stok)}
-                  </span>
-                )}
-              </div>
+                </span>
+                <span className={`text-xs font-bold ${
+                  stok <= 10 ? 'text-amber-700' : 'text-gray-600'
+                }`}>
+                  Stok {formatQuantity(stok)} {satuanStok?.namaSatuan || produk.satuanTerkecil || 'Pcs'}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-              {/* Chip Pilihan Satuan Kulakan (Dus / Grosir / Pcs) */}
-              {listSatuan.length > 1 && (
-                <div className="flex items-center gap-1.5 mt-1">
-                  <span className="text-[11px] text-gray-400 font-medium">Beli Satuan:</span>
-                  {listSatuan.map((s) => {
-                    const isSelected = s.idSatuan === idSatuanAktif;
-                    return (
-                      <button
-                        key={s.idSatuan}
-                        type="button"
-                        onClick={() => handlePilihSatuan(s.idSatuan)}
-                        className={`px-2 py-0.5 text-xs font-bold rounded-lg transition-all ${
-                          isSelected
-                            ? 'bg-emerald-600 text-white shadow-xs'
-                            : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
-                        }`}
-                      >
-                        {s.namaSatuan}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+      <BaseModal
+        isOpen={Boolean(produkDipilih)}
+        onClose={() => setProdukDipilih(null)}
+        title="Atur barang belanja"
+        subtitle={produkDipilih?.namaProduk}
+        size="sm"
+      >
+        {produkDipilih && (
+          <div className="space-y-4">
+            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
+              Stok saat ini: {formatQuantity(stokModal)} {produkDipilih.satuanTerkecil || 'Pcs'}
+            </p>
 
-            {/* Kanan: Harga Modal/Beli & Tombol Tambah */}
-            <div className="flex items-center gap-3 shrink-0">
-              <div className="text-right">
-                <div className="text-emerald-700 font-black text-base md:text-lg">
-                  Rp{(Number(satuanAktif.hargaBeli) || 0).toLocaleString('id-ID')}
-                </div>
-                <div className="text-[10px] text-gray-400 font-semibold uppercase">
-                  Harga Modal / {satuanAktif.namaSatuan || 'Pcs'}
-                </div>
-              </div>
+            {(produkDipilih.listSatuan || []).length > 1 && (
+              <label className="block space-y-1.5">
+                <span className="text-sm font-bold text-gray-700">Satuan beli</span>
+                <select
+                  value={idSatuanDipilih}
+                  onChange={(event) => setIdSatuanDipilih(event.target.value)}
+                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm"
+                >
+                  {produkDipilih.listSatuan.map((satuan) => (
+                    <option key={satuan.idSatuan} value={satuan.idSatuan}>
+                      {satuan.namaSatuan} · Rp{(Number(satuan.hargaBeli) || 0).toLocaleString('id-ID')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 
+            {daftarVarianModal.length > 0 && (
+              <label className="block space-y-1.5">
+                <span className="text-sm font-bold text-gray-700">Varian</span>
+                <select
+                  value={varianDipilih}
+                  onChange={(event) => setVarianDipilih(event.target.value)}
+                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm"
+                >
+                  {daftarVarianModal.map((varian) => (
+                    <option key={varian} value={varian}>{varian}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <label className="block space-y-1.5">
+              <span className="text-sm font-bold text-gray-700">Jumlah</span>
+              <input
+                type="number"
+                min="0.001"
+                step="0.001"
+                value={jumlah}
+                onChange={(event) => setJumlah(event.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
+              />
+            </label>
+
+            <div className="flex gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => onPilihProduk(produk, satuanAktif)}
-                className="w-10 h-10 rounded-xl font-black text-base bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20 active:scale-90 transition-all flex items-center justify-center"
-                title={qtyDiKeranjang > 0
-                  ? `${formatQuantity(qtyDiKeranjang)} di keranjang`
-                  : 'Tambah ke daftar belanja agen'}
-                aria-label={qtyDiKeranjang > 0
-                  ? `${formatQuantity(qtyDiKeranjang)} ${produk.namaProduk} di keranjang`
-                  : `Tambah ${produk.namaProduk} ke daftar belanja agen`}
+                onClick={() => setProdukDipilih(null)}
+                className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-50"
               >
-                {qtyDiKeranjang > 0 ? formatQuantity(qtyDiKeranjang) : '+'}
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={tambahProduk}
+                disabled={!Number.isFinite(Number(jumlah)) || roundQuantity(jumlah) <= 0}
+                className="flex-1 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+              >
+                Tambahkan
               </button>
             </div>
           </div>
-        );
-      })}
-    </div>
+        )}
+      </BaseModal>
+    </>
   );
 }

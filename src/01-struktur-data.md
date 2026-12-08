@@ -98,6 +98,7 @@ Ekstensi schema produk mendukung manajemen satuan ganda dan varian produk.
 ## 3. Kulakan & Draf Belanja Agen (`useBelanjaAgen.js`)
 - **Draf Belanja**: Menyimpan data sementara kulakan (`idDraf`, `tanggal`, `namaAgen`, `items`, `totalEstimasiModal`).
 - **Item Belanja**: Memuat properti tambahan seperti `kategori`, `qtyReal`, `isKosongDiAgen`, dan `snapshotProduk`.
+- **Varian item**: `varianDipilih` menyimpan varian yang dipilih pada item keranjang, transaksi, dan draf belanja. Nilainya berupa string; kosong jika produk tidak memakai varian.
 - **Arsip Belanja**: Menambahkan status penyelesaian (`statusSelesai`, `tanggalSelesai`).
 
 ## 4. Barang Eceran & Log Kerugian (`active_unpack_items` & `shrinkage_logs`)
@@ -419,6 +420,7 @@ Schema:
 export const CART_ITEM_SCHEMA = {
   idProduk: "PRD-1728123456789",
   namaProduk: "Kopi Susu Pouch 1L",
+  varianDipilih: "",
   idSatuan: "SAT-001",
   namaSatuan: "Dus",
   barcode: "899123456001",
@@ -540,6 +542,7 @@ export const SHOPPING_LIST_SCHEMA = {
     {
       idProduk: "PRD-001",
       namaProduk: "Kopi Susu",
+      varianDipilih: "",
       idSatuan: "SAT-001",
       namaSatuan: "Dus",
       qty: 2,

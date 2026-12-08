@@ -70,7 +70,14 @@ export default function Nota({ transaksi, namaToko, alamatToko, onTutupNota }) {
             <div className="space-y-2 pb-3 border-b border-dashed border-gray-300">
               {transaksi.items.map((item, idx) => (
                 <div key={idx} className="space-y-0.5">
-                  <div className="font-semibold">{item.namaProduk}</div>
+                  <div className="font-semibold">
+                    {item.namaProduk}
+                    {item.varianDipilih && (
+                      <span className="ml-1 text-[10px] font-medium text-gray-500">
+                        ({item.varianDipilih})
+                      </span>
+                    )}
+                  </div>
                   <div className="flex justify-between text-gray-600 text-[11px]">
                     <span>{formatQuantity(item.qty)} {item.namaSatuan} x Rp{item.hargaJualSatuan.toLocaleString('id-ID')}</span>
                     <span className="font-bold text-gray-800">Rp{calculateSubtotal(item.hargaJualSatuan, item.qty).toLocaleString('id-ID')}</span>
