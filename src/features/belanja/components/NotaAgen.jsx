@@ -28,8 +28,9 @@ export default function NotaAgen({ draf, profilToko, onTutup }) {
       daftarItemKategori.forEach((item) => {
         const jumlah = item.qtyReal ?? item.qty ?? 0;
         const satuan = item.namaSatuan || '';
+        const varian = item.varianDipilih ? ` (${item.varianDipilih})` : '';
         const statusKosong = item.isKosongDiAgen ? ' - KOSONG' : '';
-        teksKategori += `• ${item.namaProduk || 'Produk'} - ${formatQuantity(jumlah)} ${satuan}${statusKosong}\n`;
+        teksKategori += `• ${item.namaProduk || 'Produk'}${varian} - ${formatQuantity(jumlah)} ${satuan}${statusKosong}\n`;
       });
       if (indeks < Object.keys(kelompokKategori).length - 1) {
         teksKategori += '\n';
@@ -121,7 +122,14 @@ export default function NotaAgen({ draf, profilToko, onTutup }) {
                           item.isKosongDiAgen ? 'line-through text-gray-400 opacity-60' : ''
                         }`}
                       >
-                        <span className="font-semibold">{item.namaProduk}</span>
+                        <span className="font-semibold">
+                          {item.namaProduk}
+                          {item.varianDipilih && (
+                            <span className="ml-1 text-xs text-emerald-700">
+                              ({item.varianDipilih})
+                            </span>
+                          )}
+                        </span>
                         <span className="font-bold bg-gray-50 px-2 py-0.5 rounded border border-gray-200">
                           {item.isKosongDiAgen ? 'KOSONG' : `${formatQuantity(item.qtyReal ?? item.qty ?? 0)} ${item.namaSatuan || ''}`}
                         </span>

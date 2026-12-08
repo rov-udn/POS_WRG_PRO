@@ -39,7 +39,9 @@ export default function BelanjaPage({ storeId }) {
   const { settings } = useSettings();
 
  return (
-    <div className="p-4 md:p-6 space-y-6 pb-36 lg:pb-6">
+    <div className={`p-4 md:p-6 space-y-6 ${
+      tabAktif === 'BELANJA' && tabMobile === 'KERANJANG' ? 'pb-36' : 'pb-4'
+    } lg:pb-6`}>
       {/* 1. NAVIGASI TAB UTAMA DI AREA ATAS */}
       <div className="flex items-center gap-3 bg-white p-2 rounded-2xl border border-gray-200 shadow-sm w-fit">
         <button

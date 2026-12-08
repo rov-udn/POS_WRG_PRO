@@ -81,7 +81,7 @@ export default function KeranjangKasir({
         ) : (
           keranjang.map((item) => (
             <div
-              key={`${item.idProduk}-${item.idSatuan}-${item.idUnpackBaris || item.idUnpack || 'master'}`}
+              key={`${item.idProduk}-${item.idSatuan}-${item.varianDipilih || 'tanpa-varian'}-${item.idUnpackBaris || item.idUnpack || 'master'}`}
               className="flex flex-col p-2.5 bg-gray-50 hover:bg-gray-100/80 rounded-xl border border-gray-200/70 transition-colors"
             >
               <div className="flex items-start justify-between gap-2 mb-1.5">
@@ -92,6 +92,11 @@ export default function KeranjangKasir({
                   <span className="inline-block px-1.5 py-0.5 bg-gray-200 text-gray-700 text-[10px] font-semibold rounded">
                     Satuan: {item.namaSatuan}
                   </span>
+                  {item.varianDipilih && (
+                    <span className="ml-1 inline-block px-1.5 py-0.5 bg-blue-50 text-blue-700 text-[10px] font-semibold rounded">
+                      Varian: {item.varianDipilih}
+                    </span>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -99,7 +104,8 @@ export default function KeranjangKasir({
                     item.idProduk,
                     item.idSatuan,
                     item.idUnpack,
-                    item.idUnpackBaris
+                    item.idUnpackBaris,
+                    item.varianDipilih || ''
                   )}
                   className="text-gray-400 hover:text-red-600 font-bold text-xs p-1"
                 >
@@ -116,19 +122,19 @@ export default function KeranjangKasir({
                   <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-lg p-0.5">
                     <button
                       type="button"
-                      onClick={() => onUbahQty(item.idProduk, item.idSatuan, item.qty - 1, item.idUnpack)}
+                      onClick={() => onUbahQty(item.idProduk, item.idSatuan, item.qty - 1, item.idUnpack, item.varianDipilih || '')}
                       className="w-6 h-6 flex items-center justify-center bg-gray-100 text-gray-700 font-bold rounded text-xs"
                     >
                       -
                     </button>
                     <QuantityInput
                       value={item.qty}
-                      onChange={(qty) => onUbahQty(item.idProduk, item.idSatuan, qty, item.idUnpack)}
+                      onChange={(qty) => onUbahQty(item.idProduk, item.idSatuan, qty, item.idUnpack, item.varianDipilih || '')}
                       className="w-12 text-center font-bold text-xs text-gray-800 outline-none"
                     />
                     <button
                       type="button"
-                      onClick={() => onUbahQty(item.idProduk, item.idSatuan, item.qty + 1, item.idUnpack)}
+                      onClick={() => onUbahQty(item.idProduk, item.idSatuan, item.qty + 1, item.idUnpack, item.varianDipilih || '')}
                       className="w-6 h-6 flex items-center justify-center bg-blue-50 text-blue-700 font-bold rounded text-xs"
                     >
                       +

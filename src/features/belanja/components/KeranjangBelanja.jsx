@@ -89,7 +89,7 @@ export default function KeranjangBelanja({
         ) : (
           keranjangBelanja.map((item) => (
             <div
-              key={`${item.idProduk}-${item.idSatuan}`}
+              key={`${item.idProduk}-${item.idSatuan}-${item.varianDipilih || 'tanpa-varian'}`}
               className="flex flex-col p-2.5 bg-gray-50 hover:bg-gray-100/80 rounded-xl border border-gray-200 transition-colors space-y-2"
             >
               <div className="flex items-start justify-between gap-2">
@@ -100,10 +100,15 @@ export default function KeranjangBelanja({
                   <span className="inline-block px-1.5 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-extrabold rounded">
                     Satuan Beli: {item.namaSatuan}
                   </span>
+                  {item.varianDipilih && (
+                    <span className="ml-1 inline-block px-1.5 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-semibold rounded">
+                      Varian: {item.varianDipilih}
+                    </span>
+                  )}
                 </div>
                 <button
                   type="button"
-                  onClick={() => onHapusItem(item.idProduk, item.idSatuan)}
+                  onClick={() => onHapusItem(item.idProduk, item.idSatuan, item.varianDipilih || '')}
                   className="text-gray-400 hover:text-red-600 font-bold text-xs p-1"
                 >
                   ✕
@@ -115,19 +120,19 @@ export default function KeranjangBelanja({
                 <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-lg p-0.5">
                   <button
                     type="button"
-                    onClick={() => onUbahQty(item.idProduk, item.idSatuan, item.qty - 1)}
+                    onClick={() => onUbahQty(item.idProduk, item.idSatuan, item.qty - 1, item.varianDipilih || '')}
                     className="w-6 h-6 flex items-center justify-center bg-gray-100 text-gray-700 font-bold rounded text-xs"
                   >
                     -
                   </button>
                   <QuantityInput
                     value={item.qty}
-                    onChange={(qty) => onUbahQty(item.idProduk, item.idSatuan, qty)}
+                    onChange={(qty) => onUbahQty(item.idProduk, item.idSatuan, qty, item.varianDipilih || '')}
                     className="w-12 text-center font-bold text-xs text-gray-800 outline-none"
                   />
                   <button
                     type="button"
-                    onClick={() => onUbahQty(item.idProduk, item.idSatuan, item.qty + 1)}
+                    onClick={() => onUbahQty(item.idProduk, item.idSatuan, item.qty + 1, item.varianDipilih || '')}
                     className="w-6 h-6 flex items-center justify-center bg-emerald-100 text-emerald-800 font-bold rounded text-xs"
                   >
                     +

@@ -136,9 +136,14 @@ export function useBelanjaAgen(storeId) {
     }
   }, [daftarRiwayatKulakan, storeId]);
 
-  const tambahKeKeranjang = (produk, satuanPilihan) => {
+  const tambahKeKeranjang = (produk, satuanPilihan, jumlahDitambahkan = 1, varianDipilih = '') => {
+    const kuantitas = roundQuantity(jumlahDitambahkan);
+    if (!Number.isFinite(Number(jumlahDitambahkan)) || kuantitas <= 0) return;
+    const varianAktif = typeof varianDipilih === 'string' ? varianDipilih : '';
     const itemAda = keranjangBelanja.find(
-      (item) => item.idProduk === produk.idProduk && item.idSatuan === satuanPilihan.idSatuan
+      (item) => item.idProduk === produk.idProduk &&
+        item.idSatuan === satuanPilihan.idSatuan &&
+        (item.varianDipilih || '') === varianAktif
     );
     if (
       itemAda &&
@@ -152,7 +157,9 @@ export function useBelanjaAgen(storeId) {
 
     setKeranjangBelanja((prev) => {
       const indexEksis = prev.findIndex(
-        (item) => item.idProduk === produk.idProduk && item.idSatuan === satuanPilihan.idSatuan
+        (item) => item.idProduk === produk.idProduk &&
+          item.idSatuan === satuanPilihan.idSatuan &&
+          (item.varianDipilih || '') === varianAktif
       );
 
       const hargaBeliUnit = Number(satuanPilihan.hargaBeli) || 0;
@@ -160,10 +167,11 @@ export function useBelanjaAgen(storeId) {
       if (indexEksis > -1) {
         const keranjangBaru = [...prev];
         const itemLama = keranjangBaru[indexEksis];
-        const qtyBaru = roundQuantity(itemLama.qty + 1);
+        const qtyBaru = roundQuantity(itemLama.qty + kuantitas);
         
         keranjangBaru[indexEksis] = {
           ...itemLama,
+          varianDipilih: varianAktif,
           qty: qtyBaru,
           subtotal: calculateSubtotal(itemLama.hargaBeliSatuan, qtyBaru)
         };
@@ -172,34 +180,39 @@ export function useBelanjaAgen(storeId) {
         const itemBaru = {
           idProduk: produk.idProduk,
           namaProduk: produk.namaProduk,
+          varianDipilih: varianAktif,
           kategori: produk.kategori || 'Lainnya',
           idSatuan: satuanPilihan.idSatuan,
           namaSatuan: satuanPilihan.namaSatuan,
           barcode: satuanPilihan.barcode || '',
           hargaBeliSatuan: hargaBeliUnit,
-          qty: 1,
+          qty: kuantitas,
           rasio: Number(satuanPilihan.rasio) || 1,
           snapshotProduk: buatSnapshotProdukTransaksi(produk),
-          subtotal: calculateSubtotal(hargaBeliUnit, 1),
+          subtotal: calculateSubtotal(hargaBeliUnit, kuantitas),
           isKosongDiAgen: false,
-          qtyReal: 1 // Inisialisasi Real Qty sama dengan rencana awal
+          qtyReal: kuantitas
         };
         return [...prev, itemBaru];
       }
     });
   };
 
-  const ubahQtyItem = (idProduk, idSatuan, qtyBaru) => {
+  const ubahQtyItem = (idProduk, idSatuan, qtyBaru, varianDipilih = '') => {
     const q = roundQuantity(qtyBaru);
     if (!Number.isFinite(Number(qtyBaru))) return;
     if (q <= 0) {
-      hapusItemKeranjang(idProduk, idSatuan);
+      hapusItemKeranjang(idProduk, idSatuan, varianDipilih);
       return;
     }
 
     setKeranjangBelanja((prev) =>
       prev.map((item) => {
-        if (item.idProduk === idProduk && item.idSatuan === idSatuan) {
+        if (
+          item.idProduk === idProduk &&
+          item.idSatuan === idSatuan &&
+          (item.varianDipilih || '') === varianDipilih
+        ) {
           return {
             ...item,
             qty: q,
@@ -211,9 +224,13 @@ export function useBelanjaAgen(storeId) {
     );
   };
 
-  const hapusItemKeranjang = (idProduk, idSatuan) => {
+  const hapusItemKeranjang = (idProduk, idSatuan, varianDipilih = '') => {
     setKeranjangBelanja((prev) =>
-      prev.filter((item) => !(item.idProduk === idProduk && item.idSatuan === idSatuan))
+      prev.filter((item) => !(
+        item.idProduk === idProduk &&
+        item.idSatuan === idSatuan &&
+        (item.varianDipilih || '') === varianDipilih
+      ))
     );
   };
 
@@ -249,12 +266,16 @@ export function useBelanjaAgen(storeId) {
     return true;
   };
 
-  const toggleStatusKosongDraf = (idDraf, idProduk, idSatuan) => {
+  const toggleStatusKosongDraf = (idDraf, idProduk, idSatuan, varianDipilih = '') => {
     setDaftarDraf((prevDraf) =>
       prevDraf.map((draf) => {
         if (draf.idDraf === idDraf) {
           const itemsBaru = draf.items.map((item) => {
-            if (item.idProduk === idProduk && item.idSatuan === idSatuan) {
+            if (
+              item.idProduk === idProduk &&
+              item.idSatuan === idSatuan &&
+              (item.varianDipilih || '') === varianDipilih
+            ) {
               return { ...item, isKosongDiAgen: !item.isKosongDiAgen };
             }
             return item;
@@ -280,14 +301,18 @@ export function useBelanjaAgen(storeId) {
   };
 
   // Fungsi untuk mengubah Qty Real langsung pada item draf (jika di agen kurang / nambah)
-  const ubahQtyRealDraf = (idDraf, idProduk, idSatuan, qtyRealBaru) => {
+  const ubahQtyRealDraf = (idDraf, idProduk, idSatuan, qtyRealBaru, varianDipilih = '') => {
     if (!Number.isFinite(Number(qtyRealBaru))) return;
     const qReal = Math.max(0, roundQuantity(qtyRealBaru));
     setDaftarDraf((prevDraf) =>
       prevDraf.map((draf) => {
         if (draf.idDraf === idDraf) {
           const itemsBaru = draf.items.map((item) => {
-            if (item.idProduk === idProduk && item.idSatuan === idSatuan) {
+            if (
+              item.idProduk === idProduk &&
+              item.idSatuan === idSatuan &&
+              (item.varianDipilih || '') === varianDipilih
+            ) {
               return { ...item, qtyReal: qReal };
             }
             return item;
