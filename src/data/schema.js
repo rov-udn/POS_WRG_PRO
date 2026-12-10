@@ -56,8 +56,8 @@ export const RESTOCK_LOG_SCHEMA = {
   tanggal: "2026-10-05T15:00:00Z",
   
   // Tipe Perubahan
-  tipeAksi: "PENAMBAHAN", // "PENAMBAHAN" (Restock) | "PENGURANGAN" (Penyesuaian)
-  alasan: "BARANG_MASUK",  // "BARANG_MASUK" | "RUSAK" | "EXPIRED" | "HILANG"
+  tipeAksi: "PENAMBAHAN", // "PENAMBAHAN" (Restock) | "PENGURANGAN" (Penyesuaian) | "UPDATE_HARGA"
+  alasan: "BARANG_MASUK",  // "BARANG_MASUK" | "RUSAK" | "EXPIRED" | "HILANG" | "UPDATE_HARGA_BELI"
   
   // Data Inputan User
   satuanDipilih: "Dus",
@@ -68,6 +68,9 @@ export const RESTOCK_LOG_SCHEMA = {
   totalPerubahanPcs: 48,  // (jumlahInput * rasioSaatItu) -> +48 atau -48 Pcs
   stokSebelum: 72,        // Stok dalam Pcs sebelum penyesuaian
   stokSesudah: 120,       // Stok dalam Pcs setelah penyesuaian
+  hargaBeliSebelum: 0,    // Dipakai pada log UPDATE_HARGA
+  hargaBeliSesudah: 0,    // Dipakai pada log UPDATE_HARGA
+  perubahanHarga: 0,      // hargaBeliSesudah - hargaBeliSebelum
   catatan: "Kulakan dari Agen Sumber Makmur"
 };
 

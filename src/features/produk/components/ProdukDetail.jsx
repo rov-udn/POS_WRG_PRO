@@ -51,15 +51,17 @@ export default function ProdukDetail({ produk, onTutup }) {
             </thead>
             <tbody>
               {produk.listSatuan?.map((satuan) => {
-                const margin = hitungMarginPersen(satuan.hargaBeli, satuan.hargaJual);
-                const selisihRupiah = (satuan.hargaJual || 0) - (satuan.hargaBeli || 0);
+                const hargaBeli = Number(satuan.hargaBeli) || 0;
+                const hargaJual = Number(satuan.hargaJual) || 0;
+                const margin = hitungMarginPersen(hargaBeli, hargaJual);
+                const selisihRupiah = hargaJual - hargaBeli;
 
                 return (
                   <tr key={satuan.idSatuan} className="border-b">
                     <td className="p-2 font-medium">{satuan.namaSatuan}</td>
                     <td className="p-2">{satuan.barcode || '-'}</td>
-                    <td className="p-2">{formatRupiah(satuan.hargaBeli)}</td>
-                    <td className="p-2">{formatRupiah(satuan.hargaJual)}</td>
+                    <td className="p-2">{formatRupiah(hargaBeli)}</td>
+                    <td className="p-2">{formatRupiah(hargaJual)}</td>
                     <td className="p-2">{satuan.rasio}</td>
 
                     {/* Tampilan Margin Persen */}
