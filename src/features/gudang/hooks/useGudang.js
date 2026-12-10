@@ -6,6 +6,7 @@ import {
   beriTahuProdukDiperbarui,
   buatSnapshotProdukTransaksi,
   EVENT_PRODUK_DIPERBARUI,
+  hitungHargaBeliSatuan,
   hitungRasioSatuanKeBasisSaatIni
 } from '../../produk/utils/produkUtils';
 import { beriTahuMenuNotificationsDiperbarui } from '../../../utils/menuNotifications';
@@ -377,17 +378,37 @@ export function useGudang({ storeId, onAntreanRestockDiterima } = {}) {
       const stokSebelum = Number(produkTarget.stokUtama) || 0;
       const stokSesudah = roundPreciseQuantity(stokSebelum + jumlahPcsTambahan);
 
+      const satuanHargaTarget = produkTarget.listSatuan.find(
+        (satuan) => satuan.idSatuan === item.idSatuanDipilih
+      );
+      const perluUpdateHarga =
+        (fitur.ubahStok ? item.updateHargaBeli : fitur.ubahHargaBeli) &&
+        Number(item.hargaBeliBaru) > 0;
+      const hargaBeliSebelum = Number(satuanHargaTarget?.hargaBeli) || 0;
+      const hargaBeliSesudah = Number(item.hargaBeliBaru) || 0;
+      const hargaBeliBerubah =
+        perluUpdateHarga && hargaBeliSebelum !== hargaBeliSesudah;
+
       daftarProdukBaru = daftarProdukBaru.map((p) => {
         if (p.idProduk === item.idProduk) {
+          const rasioHargaAcuan = Number(satuanHargaTarget?.rasio) > 0
+            ? Number(satuanHargaTarget.rasio)
+            : 1;
           const listSatuanBaru = p.listSatuan.map((sat) => {
-            const perluUpdateHarga =
-              (fitur.ubahStok ? item.updateHargaBeli : fitur.ubahHargaBeli) &&
-              Number(item.hargaBeliBaru) > 0;
+            if (!hargaBeliBerubah) return sat;
 
-            if (sat.idSatuan === item.idSatuanDipilih && perluUpdateHarga) {
-              return { ...sat, hargaBeli: Number(item.hargaBeliBaru) };
-            }
-            return sat;
+            const rasioSatuan = Number(sat.rasio) > 0 ? Number(sat.rasio) : 1;
+            return {
+              ...sat,
+              hargaBeli: sat.idSatuan === item.idSatuanDipilih
+                ? hargaBeliSesudah
+                : hitungHargaBeliSatuan(
+                    hargaBeliSesudah,
+                    rasioHargaAcuan,
+                    rasioSatuan
+                  ),
+              isAcuanHargaModal: sat.idSatuan === item.idSatuanDipilih
+            };
           });
 
           return {
@@ -399,12 +420,29 @@ export function useGudang({ storeId, onAntreanRestockDiterima } = {}) {
         return p;
       });
 
+      const waktuLog = new Date().toISOString();
+      if (hargaBeliBerubah) {
+        logBaruList.push({
+          idLog: `HARGA-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+          idProduk: item.idProduk,
+          namaProduk: item.namaProduk,
+          tanggal: waktuLog,
+          tipeAksi: 'UPDATE_HARGA',
+          alasan: 'UPDATE_HARGA_BELI',
+          satuanDipilih: item.namaSatuanDipilih,
+          hargaBeliSebelum,
+          hargaBeliSesudah,
+          perubahanHarga: hargaBeliSesudah - hargaBeliSebelum,
+          catatan: catatanUmum || 'Pembaruan harga beli'
+        });
+      }
+
       if (fitur.ubahStok) {
         logBaruList.push({
           idLog: `LOG-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
           idProduk: item.idProduk,
           namaProduk: item.namaProduk,
-          tanggal: new Date().toISOString(),
+          tanggal: waktuLog,
           tipeAksi: 'PENAMBAHAN',
           alasan: 'BARANG_MASUK',
           satuanDipilih: item.namaSatuanDipilih,
@@ -426,7 +464,7 @@ export function useGudang({ storeId, onAntreanRestockDiterima } = {}) {
       produkTerkini,
       daftarProdukBaru
     );
-    if (fitur.ubahStok) {
+    if (logBaruList.length > 0) {
       setRiwayatRestock((prev) => [...logBaruList, ...prev]);
     }
     setKeranjangRestock([]);

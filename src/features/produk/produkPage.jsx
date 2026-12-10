@@ -310,7 +310,7 @@ export default function ProdukPage({ storeId }) {
                   <div className="min-h-0 overflow-hidden">
                     <div className="border-t border-blue-100 bg-gradient-to-b from-blue-50/50 to-white p-3 sm:p-5">
                       <ProdukDetail
-                        produk={detailTerbuka ? produkDipilih : null}
+                        produk={detailTerbuka ? item : null}
                         onTutup={tutupDetail}
                       />
                     </div>

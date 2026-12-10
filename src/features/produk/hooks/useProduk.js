@@ -1,7 +1,10 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { beriTahuProdukDiperbarui, buatIdProduk } from '../utils/produkUtils';
 import { buatKunciStorageProduk } from '../utils/produkStorage';
-import { antrikanPerubahanProdukDanSinkronkan } from '../../../lib/services/produkSyncService';
+import {
+  antrikanPerubahanProdukDanSinkronkan,
+  sinkronkanProdukPending
+} from '../../../lib/services/produkSyncService';
 import { muatProdukToko } from '../../../lib/services/produkLoadService';
 
 export function useProduk(storeId) {
@@ -27,16 +30,38 @@ export function useProduk(storeId) {
   const [produkDipilih, setProdukDipilih] = useState(null);
   const [produkEdit, setProdukEdit] = useState(null);
   const [tampilkanForm, setTampilkanForm] = useState(false);
+  const daftarProdukRef = useRef(null);
+
+  const terapkanDaftarProduk = useCallback((produkTerbaru) => {
+    if (
+      daftarProdukRef.current &&
+      JSON.stringify(daftarProdukRef.current) === JSON.stringify(produkTerbaru)
+    ) return false;
+
+    daftarProdukRef.current = produkTerbaru;
+    setDaftarProdukAsli(produkTerbaru);
+    setProdukDipilih((produkAktif) => produkAktif
+      ? produkTerbaru.find((produk) => produk.idProduk === produkAktif.idProduk) || null
+      : null);
+    setProdukEdit((produkAktif) => produkAktif
+      ? produkTerbaru.find((produk) => produk.idProduk === produkAktif.idProduk) || null
+      : null);
+    return true;
+  }, []);
 
   const perbaruiDaftarProdukLokal = (perubahan) => {
     perubahanLokalRef.current = storeId;
-    setDaftarProdukAsli(perubahan);
+    const produkSaatIni = daftarProdukRef.current || [];
+    const produkTerbaru = typeof perubahan === 'function' ? perubahan(produkSaatIni) : perubahan;
+    daftarProdukRef.current = produkTerbaru;
+    setDaftarProdukAsli(produkTerbaru);
   };
 
   // Simpan ke lokal untuk semua sumber, tetapi antrekan hanya perubahan lokal.
   useEffect(() => {
     try {
       if (!kunciStorageProduk) return;
+      daftarProdukRef.current = daftarProdukAsli;
       const dataSebelumnya = localStorage.getItem(kunciStorageProduk);
       let produkSebelumnya = [];
       if (dataSebelumnya) {
@@ -57,6 +82,34 @@ export function useProduk(storeId) {
   }, [daftarProdukAsli, kunciStorageProduk, storeId]);
 
   useEffect(() => {
+    const muatProdukTerbaru = () => {
+      try {
+        if (!kunciStorageProduk) return;
+        const data = localStorage.getItem(kunciStorageProduk);
+        const produkTerbaru = data ? JSON.parse(data) : [];
+        if (!Array.isArray(produkTerbaru)) {
+          throw new TypeError('Daftar produk tersimpan dalam format yang tidak valid.');
+        }
+        if (terapkanDaftarProduk(produkTerbaru)) {
+          perubahanLokalRef.current = null;
+        }
+      } catch (error) {
+        console.error('Gagal memuat produk yang diperbarui:', error);
+      }
+    };
+    const tanganiStorage = (event) => {
+      if (event.key === kunciStorageProduk) muatProdukTerbaru();
+    };
+
+    window.addEventListener('storage', tanganiStorage);
+    window.addEventListener('pos-warung-produk-diperbarui', muatProdukTerbaru);
+    return () => {
+      window.removeEventListener('storage', tanganiStorage);
+      window.removeEventListener('pos-warung-produk-diperbarui', muatProdukTerbaru);
+    };
+  }, [kunciStorageProduk, terapkanDaftarProduk]);
+
+  useEffect(() => {
     let masihAktif = true;
     let pemuatanDimulai = false;
     const mulaiMemuatProduk = () => {
@@ -71,10 +124,28 @@ export function useProduk(storeId) {
       pemuatanDimulai = true;
       setSedangMemuatProduk(true);
       setPesanErrorMuatProduk('');
+      let dataLokalSaatMulai;
+      try {
+        dataLokalSaatMulai = localStorage.getItem(kunciStorageProduk);
+      } catch (error) {
+        console.error('Gagal membaca produk lokal sebelum memuat Firestore:', error);
+        setSedangMemuatProduk(false);
+        return;
+      }
 
       let permintaanMuat = pemuatanProdukPerTokoRef.current.get(storeId);
       if (!permintaanMuat) {
-        permintaanMuat = muatProdukToko(storeId);
+        permintaanMuat = sinkronkanProdukPending(storeId).then((hasilSinkronisasi) => {
+          if (hasilSinkronisasi.status !== 'synced') {
+            const error = new Error(
+              hasilSinkronisasi.pesan ||
+                'Perubahan produk lokal belum tersinkron ke Firestore.'
+            );
+            error.code = 'pending-local-sync';
+            throw error;
+          }
+          return muatProdukToko(storeId);
+        });
         pemuatanProdukPerTokoRef.current.set(storeId, permintaanMuat);
         permintaanMuat.then(
           () => {
@@ -93,7 +164,9 @@ export function useProduk(storeId) {
       permintaanMuat
         .then((produkFirestore) => {
           if (!masihAktif || perubahanLokalRef.current === storeId) return;
-          setDaftarProdukAsli(produkFirestore);
+          const dataLokalSaatIni = localStorage.getItem(kunciStorageProduk);
+          if (dataLokalSaatIni !== dataLokalSaatMulai) return;
+          terapkanDaftarProduk(produkFirestore);
         })
         .catch((error) => {
           console.error('Gagal memuat produk dari Firestore:', error);
@@ -101,7 +174,9 @@ export function useProduk(storeId) {
           setPesanErrorMuatProduk(
             error?.code === 'permission-denied'
               ? 'Akses membaca produk toko ditolak. Produk lokal tetap ditampilkan; periksa izin Firestore.'
-              : 'Produk gagal dimuat dari Firestore. Produk lokal tetap ditampilkan; periksa koneksi lalu coba lagi.'
+              : error?.code === 'pending-local-sync'
+                ? 'Perubahan produk lokal belum tersinkron ke Firestore. Data lokal tetap ditampilkan; periksa koneksi atau izin lalu buka ulang Menu Produk.'
+                : 'Produk gagal dimuat dari Firestore. Produk lokal tetap ditampilkan; periksa koneksi lalu coba lagi.'
           );
         })
         .finally(() => {
@@ -116,7 +191,7 @@ export function useProduk(storeId) {
       masihAktif = false;
       window.removeEventListener('online', mulaiMemuatProduk);
     };
-  }, [storeId]);
+  }, [storeId, kunciStorageProduk, terapkanDaftarProduk]);
 
   // Logika penyaringan (produk tersaring) dipindah ke dalam hook
   const produkTersaring = useMemo(() => {
